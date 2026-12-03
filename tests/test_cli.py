@@ -3,6 +3,8 @@ import socket
 import threading
 import time
 
+import pytest
+
 from robot_netscan import cli, rtps
 from robot_netscan.netinfo import interfaces
 from robot_netscan.scan import Scanner
@@ -36,9 +38,13 @@ def test_scanner_hears_an_announcement_on_this_machine():
                                   vendor=b'\x01\x10')
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(lan[0]['ip']))
-    for _ in range(3):
-        s.sendto(msg, (rtps.SPDP_GROUP, rtps.spdp_port(domain)))
-        time.sleep(0.2)
+    try:
+        for _ in range(3):
+            s.sendto(msg, (rtps.SPDP_GROUP, rtps.spdp_port(domain)))
+            time.sleep(0.2)
+    except OSError as e:            # no multicast route here (macOS CI runners)
+        t.join()
+        pytest.skip('cannot send multicast on this machine: %s' % e)
     t.join()
     found = [p for p in result['participants'] if p['prefix'] == prefix.hex()]
     assert found and found[0]['domain'] == domain and found[0]['name'] == 'test-peer'
