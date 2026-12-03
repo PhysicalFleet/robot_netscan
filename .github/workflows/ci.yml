@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ['3.8', '3.12', '3.13']
+        exclude:
+          - os: macos-latest
+            python: '3.8'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest ruff
+      - run: ruff check --select E,F,W,B --line-length 100 robot_netscan tests
+      - run: python -m pytest -q
+
+  ros:
+    name: Finds a real ROS 2 graph / ${{ matrix.distro }}
+    runs-on: ubuntu-latest
+    container: ros:${{ matrix.distro }}-ros-core
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan a node on domain 42 from a shell on domain 0
+        run: |
+          source /opt/ros/$ROS_DISTRO/setup.bash
+          ROS_DOMAIN_ID=42 python3 -c "import rclpy,time; rclpy.init(); n=rclpy.create_node('ci_talker'); time.sleep(60)" &
+          sleep 3
+          python3 -m robot_netscan -s 6 --json > scan.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('scan.json'))
+          ps = [p for p in d['scan']['participants'] if p['domain'] == 42 and p.get('ros')]
+          assert ps, d
+          assert any('/ci_talker' in p.get('nodes', []) for p in ps), ps
+          assert d['findings'][0]['fix'] == 'export ROS_DOMAIN_ID=42', d['findings']
+          print('ok:', len(ps), 'participant(s) on domain 42 with node /ci_talker')
+          PY

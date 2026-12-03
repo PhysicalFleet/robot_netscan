@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robot-netscan"
+version = "0.1.0"
+description = "See every ROS 2 / DDS participant on your network, on every domain, and why machines can't see each other."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.8"
+authors = [{name = "PhysicalFleet", email = "opensource@physicalfleet.io"}]
+keywords = ["ros2", "dds", "discovery", "network", "robotics", "rtps", "multicast"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Topic :: System :: Networking :: Monitoring",
+  "Topic :: Scientific/Engineering",
+]
+
+[project.urls]
+Homepage = "https://github.com/PhysicalFleet/robot_netscan"
+Issues = "https://github.com/PhysicalFleet/robot_netscan/issues"
+
+[project.scripts]
+robot-netscan = "robot_netscan.cli:main"
+
+[project.entry-points."ros2cli.command"]
+netscan = "robot_netscan.ros2cli_ext:NetscanCommand"
+
+[tool.setuptools]
+packages = ["robot_netscan"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
